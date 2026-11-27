@@ -148,7 +148,9 @@ jobs:
           # A floor is necessary but not sufficient: the module also has to load,
           # and with --ignore-scripts nothing else in the tree is compiled at all.
           for module in node-pty kerberos; do
-            if ! out=$("$root/node" -e "require(process.argv[1])" "$root/node_modules/$module" 2>&1); then
+            # path.resolve: $root is relative ("app/..."), and require() would
+            # otherwise look for a package literally named "app".
+            if ! out=$("$root/node" -e "require(require('node:path').resolve(process.argv[1]))" "$root/node_modules/$module" 2>&1); then
               echo "INVARIANT: $module does not load in the shipped payload" >&2
               echo "$out" | head -20 >&2
               "$root/node" -p "process.version + ' ' + process.arch" >&2 || true
