@@ -26,6 +26,10 @@ permissions:
   contents: write
 
 env:
+  # Native modules compile with the runner's default toolchain unless told
+  # otherwise; jammy's gcc-11 is too old for Node 24's headers.
+  CC: gcc-12
+  CXX: g++-12
   VERSION: ${{ github.event.inputs.version }}
   SOURCE_REF: ${{ github.event.inputs.source_ref }}
   VSCODE_VERSION: ${{ github.event.inputs.vscode_version }}
@@ -51,7 +55,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libkrb5-dev libx11-dev libxkbfile-dev libsecret-1-dev \
-            libxext-dev libxrender-dev libxrandr-dev
+            libxext-dev libxrender-dev libxrandr-dev \
+            gcc-12 g++-12
+          # Node 24's V8 headers need a C++20 compiler; jammy's default gcc-11
+          # cannot parse them (v8config.h: 'expected identifier before __attribute__').
 
       # Upstream pins its own Node version in .nvmrc; the clone happens inside the
       # build script, so pin the value here and keep it in sync with the tag.
