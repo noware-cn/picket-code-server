@@ -75,8 +75,12 @@ echo "==> [server] Applying Picket Code patches"
 bash "$CLIENT_REPO/build/apply-patches.sh" "$VSCODE_DIR"
 
 echo "==> [server] Installing dependencies (npm ci; retry up to 5 times)"
+# --ignore-scripts: `npm ci` compiles every native module in the tree, and
+# native-keymap's binding.gyp pins -std=gnu++17, which cannot parse Node 24's V8
+# headers on any gcc jammy ships. The server ships exactly two native modules —
+# node-pty (terminals) and kerberos (auth) — so build those and nothing else.
 for i in 1 2 3 4 5; do
-  if npm ci --no-audit --no-fund; then
+  if npm ci --no-audit --no-fund --ignore-scripts; then
     break
   fi
   if [ "$i" -eq 5 ]; then
@@ -86,6 +90,9 @@ for i in 1 2 3 4 5; do
   echo "npm ci failed $i/5, retrying..." >&2
   sleep $(( 15 * (i + 1) ))
 done
+
+echo "==> [server] Rebuilding the two native modules the server ships"
+npm rebuild node-pty kerberos --no-audit --no-fund
 
 echo "==> [server] Building vscode-reh-$PLATFORM-$ARCH-min"
 export NODE_OPTIONS="--max-old-space-size=8192"
