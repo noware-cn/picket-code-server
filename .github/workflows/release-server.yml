@@ -33,7 +33,12 @@ env:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    # Native modules (node-pty) are compiled here and shipped as-is, so the
+    # runner's glibc becomes their floor. ubuntu-latest had moved past GLIBC
+    # 2.42 and made pty.node unloadable on Ubuntu 24.04 (GLIBC 2.39) — every
+    # terminal then failed with "Pty Host not responding". Pin an image whose
+    # glibc is old enough for the distros we support.
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -108,6 +113,21 @@ jobs:
           fi
           grep -rq "PICKET_ICODE_BIN" "$root/out" || { echo "INVARIANT: iCode provider missing from out/" >&2; exit 1; }
           test -x "$root/bin/picket-code-server" || { echo "INVARIANT: bin/picket-code-server is not executable" >&2; exit 1; }
+          # pty.node is built on the runner and shipped, so its GLIBC symbol floor is
+          # the oldest distribution that can run a terminal. Ubuntu 24.04 ships 2.39;
+          # anything newer here breaks terminals with "Pty Host not responding".
+          pty="$root/node_modules/node-pty/build/Release/pty.node"
+          if [ -f "$pty" ]; then
+            floor=$(strings "$pty" | grep -o 'GLIBC_2\.[0-9]\+' | sort -uV | tail -1)
+            echo "pty.node glibc floor: ${floor:-unknown}"
+            highest=$(printf '%s\nGLIBC_2.39\n' "${floor:-GLIBC_2.0}" | sort -V | tail -1)
+            if [ "$highest" = "${floor:-GLIBC_2.0}" ] && [ "${floor:-GLIBC_2.0}" != "GLIBC_2.39" ]; then
+              echo "INVARIANT: pty.node needs $floor, newer than the newest supported distro (GLIBC_2.39)" >&2
+              exit 1
+            fi
+          else
+            echo "INVARIANT: node-pty build/Release/pty.node is missing" >&2; exit 1
+          fi
           echo "layout ok"
 
       # The server serves GET /version with its commit; this is the same value the
