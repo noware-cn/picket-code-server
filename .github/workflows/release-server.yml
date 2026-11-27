@@ -43,6 +43,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # ubuntu-22.04 does not preinstall the X11/keytar headers that native-keymap
+      # and kerberos need, and `npm ci` compiles them; without these the install
+      # fails five times and the build never starts.
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libkrb5-dev libx11-dev libxkbfile-dev libsecret-1-dev \
+            libxext-dev libxrender-dev libxrandr-dev
+
       # Upstream pins its own Node version in .nvmrc; the clone happens inside the
       # build script, so pin the value here and keep it in sync with the tag.
       - uses: actions/setup-node@v4
