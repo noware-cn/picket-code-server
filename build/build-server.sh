@@ -91,6 +91,11 @@ for i in 1 2 3 4 5; do
   sleep $(( 15 * (i + 1) ))
 done
 
+# --ignore-scripts also skipped VS Code's own postinstall, which is what installs
+# the gulp toolchain under build/. Install it directly; it has no native modules.
+echo "==> [server] Installing the build toolchain (build/)"
+(cd build && npm ci --no-audit --no-fund --ignore-scripts)
+
 echo "==> [server] Rebuilding the two native modules the server ships"
 npm rebuild node-pty kerberos --no-audit --no-fund
 
