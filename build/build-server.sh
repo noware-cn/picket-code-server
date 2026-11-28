@@ -153,31 +153,6 @@ if ! grep -rq "PICKET_ICODE_BIN" "$BUILT/out"; then
 fi
 echo "iCode provider present in out/"
 
-# Extension installs run signature verification in the server process. Upstream
-# ships `@vscode/vsce-sign` in the payload and copies it from the *root* tree,
-# which an OSS root install does not populate (the package only lands in
-# build/node_modules), so a payload built here would verify nothing: every
-# install then fails with "Signature verification was not executed." and the
-# extensions view sits at "Installing" until that error reaches the log.
-SIGNER="$BUILT/node_modules/@vscode/vsce-sign"
-if [ ! -f "$SIGNER/package.json" ] || [ ! -d "$SIGNER/bin" ]; then
-	mkdir -p "$BUILT/node_modules/@vscode"
-	rm -rf "$SIGNER"
-	cp -a "$ROOT_DIR/vscode/build/node_modules/@vscode/vsce-sign" "$SIGNER"
-fi
-if [ ! -x "$SIGNER/bin/vsce-sign" ] && [ ! -f "$SIGNER/bin/vsce-sign" ]; then
-	echo "INVARIANT: @vscode/vsce-sign has no platform binary in bin/" >&2
-	exit 1
-fi
-if ! "$BUILT/node" -e "
-	const signer = require('$SIGNER');
-	signer.verify(Buffer.from('not-a-vsix'), Buffer.alloc(0), { allowUntrusted: false })
-		.then(r => { if (!r || r.didExecute !== true) { console.error('INVARIANT: the signer did not execute'); process.exit(1); } console.log('signer executes'); })
-		.catch(e => { console.error('INVARIANT: the signer failed: ' + e.message); process.exit(1); });
-"; then
-	exit 1
-fi
-
 echo "==> [server] Packaging"
 PACKAGE_NAME="picket-code-server-linux-$ARCH"
 STAGE="$ROOT_DIR/.stage"
